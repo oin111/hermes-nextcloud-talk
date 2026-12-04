@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import tempfile
 import types
 import unittest
@@ -49,6 +50,23 @@ def _thread_msg(message_id, thread_id, title="Research", text="hello", **extra):
 
 
 class _Base(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        super().setUp()
+        # Hermes can hydrate the operator's Talk secrets while other test
+        # modules import gateway.run. The adapter reads env before fixture YAML:
+        # a real bot username or room must not change these simulated events.
+        saved = {k: v for k, v in os.environ.items() if k.startswith("NEXTCLOUD_TALK_")}
+        for key in saved:
+            os.environ.pop(key, None)
+
+        def restore():
+            for key in list(os.environ):
+                if key.startswith("NEXTCLOUD_TALK_"):
+                    os.environ.pop(key)
+            os.environ.update(saved)
+
+        self.addCleanup(restore)
+
     def make_adapter(self, tmp, **extra):
         config = PlatformConfig(
             enabled=True,

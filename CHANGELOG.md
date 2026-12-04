@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented here.
 
+## [0.1.27] - 2026-12-04 (UTC)
+
+### Maintenance
+
+- Verify the unchanged Talk runtime adapter against Hermes Agent v0.23.6 and
+  pin that stable core in the current-runtime CI job.
+- Keep approval-card tests compatible with the core's relocated queue module;
+  isolate native-admission authorization and simulated Talk settings from an
+  operator's active gateway environment. Full local suite: 462 tests.
+
 ## [0.1.26] - 2026-11-23 (UTC)
 
 ### Fixed

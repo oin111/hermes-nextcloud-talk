@@ -10,6 +10,18 @@ import test_room_lock_commands as room_tests
 from test_room_lock_commands import _Client, _msg
 
 
+def _approval_entry(data):
+    """Use the queue entry owned by the installed core, before or after its move."""
+    try:
+        from approval.gateway_wait import _ApprovalEntry
+    except ModuleNotFoundError as exc:
+        if exc.name not in ("approval", "approval.gateway_wait"):
+            raise
+        from importlib import import_module
+        _ApprovalEntry = import_module("tools.approval_gateway_wait")._ApprovalEntry
+    return _ApprovalEntry(data)
+
+
 class ApprovalPollIntegrationTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         # Legacy lifecycle probes mock the old resolver to test ACK ordering.
@@ -95,8 +107,7 @@ class ApprovalPollIntegrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(result.success)
             self.assertEqual(instance._approval_prompts_by_event["500"].request_id, "req-1")
             from tools import approval
-            from tools.approval_gateway_wait import _ApprovalEntry
-            entry = _ApprovalEntry({"request_id": "req-1", "command": "harmless probe"})
+            entry = _approval_entry({"request_id": "req-1", "command": "harmless probe"})
             entry.authority = {"requester_id": "alice", "approvers": [], "chat_type": "dm"}
             entry.card_deny_only = False
             prior = approval._gateway_queues.get("session")
@@ -121,14 +132,13 @@ class ApprovalPollIntegrationTests(unittest.IsolatedAsyncioTestCase):
         from tools import approval
         if not hasattr(approval, "resolve_gateway_approval_card"):
             self.skipTest("core predates guarded card resolver")
-        from tools.approval_gateway_wait import _ApprovalEntry
         with tempfile.TemporaryDirectory() as tmp:
             instance = self.make_adapter(tmp)
             instance._client = _Client([])
             self.register(instance)
             prompt = instance._approval_prompts_by_event["500"]
             prompt.request_id = "secure-req"
-            entry = _ApprovalEntry({"request_id": "secure-req", "command": "probe"})
+            entry = _approval_entry({"request_id": "secure-req", "command": "probe"})
             entry.authority = {"requester_id": "alice", "approvers": [], "chat_type": "dm"}
             prior = approval._gateway_queues.get("session")
             approval._gateway_queues["session"] = [entry]
@@ -154,12 +164,11 @@ class ApprovalPollIntegrationTests(unittest.IsolatedAsyncioTestCase):
         from tools import approval
         if not hasattr(approval, "resolve_gateway_approval_card"):
             self.skipTest("core predates guarded card resolver")
-        from tools.approval_gateway_wait import _ApprovalEntry
         with tempfile.TemporaryDirectory() as tmp:
             instance = self.make_adapter(tmp)
             instance._client = _Client([])
             self.register(instance)  # legacy card with no request ID
-            entry = _ApprovalEntry({"request_id": "new-request", "command": "probe"})
+            entry = _approval_entry({"request_id": "new-request", "command": "probe"})
             entry.authority = {"requester_id": "alice", "approvers": ["*"], "chat_type": "dm"}
             prior = approval._gateway_queues.get("session")
             approval._gateway_queues["session"] = [entry]

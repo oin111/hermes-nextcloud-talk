@@ -1,10 +1,12 @@
 """Talk process-local lifecycle state must not cross native admission."""
 import asyncio
 import json
+import os
 import tempfile
 import types
 import unittest
 from dataclasses import replace
+from unittest.mock import patch
 
 import adapter
 from gateway.run import GatewayRunner
@@ -27,6 +29,14 @@ class NativeMetadataTests(unittest.IsolatedAsyncioTestCase):
     wait_for_background = lifecycle.RealHermesLifecycleTests.wait_for_background
 
     def runner_for(self, instance):
+        # Native admission rechecks the real gateway allowlist. Isolate this
+        # fixture from an installed bot's operator-specific allowed users.
+        allowlist = patch.dict(os.environ, {
+            "NEXTCLOUD_TALK_ALLOWED_USERS": "alice",
+            "NEXTCLOUD_TALK_ALLOW_ALL_USERS": "false",
+        })
+        allowlist.start()
+        self.addCleanup(allowlist.stop)
         runner = object.__new__(GatewayRunner)
         runner.adapters = {instance.platform: instance}
         runner._profile_adapters = {}
